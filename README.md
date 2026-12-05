@@ -22,8 +22,16 @@ against 27.9 s for stock roblox-ts with the TS transformer, with a peak memory o
 rebuild after an edit to its most-imported file takes 0.67 s against 13.2 s. Every release's tables are in rbxts-rs's
 [bench/RESULTS.md](https://github.com/rbxts-rs/rbxts-rs/blob/main/bench/RESULTS.md#per-release).
 
-**Starting a new project:** [rbxts-rs/flamework-template](https://github.com/rbxts-rs/flamework-template), whose
-`compiler/` downloads the release binary.
+**Starting a new project:** [rbxts-rs/flamework-template](https://github.com/rbxts-rs/flamework-template), a minimal
+game on Flamework v2 and rbxts-rs. Its `compiler/` folder runs `rbxtsc-fw` on each platform:
+- **Windows x64:** it downloads the release's prebuilt binary.
+- **Linux and macOS (x64 and arm64):** releases have no prebuilt binary for them, so it builds `rbxtsc-fw` from source
+  with Rust (`RBXTSC_BUILD=1`, or `node compiler/rbxtsc.mjs --build`), a few minutes once per compiler version. That
+  needs rustup, a C and C++ compiler, and CMake on Linux and macOS (the template's `compiler/README.md`, "Building with
+  Rust").
+- **Checked so far:** on Linux x64, a clean container with only those installed builds the template's compiler from
+  source and then the project, with output identical to Windows. macOS (x64 and arm64) is cross-compiled and linked
+  here; the macOS builds have not been run on a Mac yet.
 
 **Licence:** MIT (`LICENSE`). Parts are ports of Flamework, hashids, uuid, glob, minimatch and brace-expansion; their
 notices are in `THIRD-PARTY-NOTICES.md`.
@@ -31,7 +39,7 @@ notices are in `THIRD-PARTY-NOTICES.md`.
 ## Dependencies
 
 rbxts-rs (the compiler and its plugin API, `rbxts_plugin`) and tsrs are git dependencies in the root `Cargo.toml`:
-rbxts-rs pinned by its release tag (`tag = "v0.1.6"`), as a project's `compiler/` pins `rbxts_cli`, so the lock's
+rbxts-rs pinned by its release tag (`tag = "v0.1.7"`), as a project's `compiler/` pins `rbxts_cli`, so the lock's
 source strings match that `compiler/`'s lock; tsrs by rev. The tsrs URL and rev must be exactly the ones rbxts-rs's own
 `Cargo.toml` names at the pinned rbxts-rs tag: Cargo does not enforce one copy of a git dependency, so a mismatch
 builds a second tsrs and fails only later, with E0308 on a tsrs type. `bash tools/check-deps.sh` fails when any
@@ -76,7 +84,7 @@ A release is a git tag `v<version>` with a Windows x64 zip of `rbxtsc-fw.exe` on
 hand: the template carries a per-project `compiler/` (rbxts-rs's per-project compiler, with Flamework compiled in)
 whose launcher downloads the release binary, or builds it.
 
-**0.1.4** pairs with `@flamework-experimental` 2.0.0-beta.1 and is built on rbxts-rs v0.1.6 (tsrs 7.1.0-beta.tsrs6). Every
+**0.1.5** pairs with `@flamework-experimental` 2.0.0-beta.1 and is built on rbxts-rs v0.1.7 (tsrs 7.1.0-beta.tsrs9). Every
 `@flamework-experimental` package must be that exact version: `rbxtsc-fw` refuses packages built by another Flamework
 version.
 
@@ -86,7 +94,7 @@ Outside a project's `compiler/`, `rbxtsc-fw` is installed with Cargo from a rele
 (`<tools>` is any folder of yours):
 
 ```sh
-cargo +1.100.0 install --locked --git https://github.com/rbxts-rs/flamework-rs --tag v0.1.4 rbxtsc_fw --root <tools>/fw-0.1.4
+cargo +1.100.0 install --locked --git https://github.com/rbxts-rs/flamework-rs --tag v0.1.5 rbxtsc_fw --root <tools>/fw-0.1.5
 ```
 
 `--rev <commit>` instead of `--tag` builds an unreleased commit. `--locked` makes Cargo use the repository's
@@ -95,12 +103,12 @@ builds with the toolchain of the folder it runs in, not the tag's `rust-toolchai
 toolchain, name the tag's (`cargo +1.100.0 install ...`). `cargo install` builds with the release profile (fat LTO, one
 codegen unit), so it builds slowly.
 
-That gives `<tools>/fw-0.1.4/bin/rbxtsc-fw` (`.exe` on Windows); its `--build-info` ends with
-`flamework-rs-version: 0.1.4`. The plain compiler from rbxts-rs (no Flamework) goes in a folder of its own the same way,
-for example `<tools>/rbxtsc-0.1.6/`.
+That gives `<tools>/fw-0.1.5/bin/rbxtsc-fw` (`.exe` on Windows); its `--build-info` ends with
+`flamework-rs-version: 0.1.5`. The plain compiler from rbxts-rs (no Flamework) goes in a folder of its own the same way,
+for example `<tools>/rbxtsc-0.1.7/`.
 
 - **A project** points its `package.json` build script at the folder of the release that pairs with its
-  `@flamework-experimental/*` version (`"build": "<tools>/fw-0.1.4/bin/rbxtsc-fw build"`).
+  `@flamework-experimental/*` version (`"build": "<tools>/fw-0.1.5/bin/rbxtsc-fw build"`).
 - **Upgrading** is changing that path and the npm packages together, to the folder of the new release.
 - **Cleaning up** an old version is deleting its folder, or `cargo uninstall rbxtsc_fw --root <dir>`.
 - **Where the build goes:** `cargo install` builds in a temporary target directory, removed afterwards, unless
