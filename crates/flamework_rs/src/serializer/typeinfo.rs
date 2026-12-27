@@ -9,7 +9,7 @@
 //! prints in layout texts and compares, where F3's are Luau.
 //!
 //! Every property listing the serializer's layout depends on comes from [`Cx::properties_of_type`]: TypeScript 7.1's
-//! order (a class's or interface's own members, then the inherited ones, each in declaration order).
+//! order (a class's or interface's own members as declared, then each base's in the order of `extends`).
 
 use rbxts_plugin::Cx;
 use rbxts_plugin::ts::{Kind as SyntaxKind, P, Symbol, Type};

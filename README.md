@@ -39,7 +39,7 @@ notices are in `THIRD-PARTY-NOTICES.md`.
 ## Dependencies
 
 rbxts-rs (the compiler and its plugin API, `rbxts_plugin`) and tsrs are git dependencies in the root `Cargo.toml`:
-rbxts-rs pinned by its release tag (`tag = "v0.1.7"`), as a project's `compiler/` pins `rbxts_cli`, so the lock's
+rbxts-rs pinned by its release tag (`tag = "v0.1.8"`), as a project's `compiler/` pins `rbxts_cli`, so the lock's
 source strings match that `compiler/`'s lock; tsrs by rev. The tsrs URL and rev must be exactly the ones rbxts-rs's own
 `Cargo.toml` names at the pinned rbxts-rs tag: Cargo does not enforce one copy of a git dependency, so a mismatch
 builds a second tsrs and fails only later, with E0308 on a tsrs type. `bash tools/check-deps.sh` fails when any
@@ -84,7 +84,7 @@ A release is a git tag `v<version>` with a Windows x64 zip of `rbxtsc-fw.exe` on
 hand: the template carries a per-project `compiler/` (rbxts-rs's per-project compiler, with Flamework compiled in)
 whose launcher downloads the release binary, or builds it.
 
-**0.1.5** pairs with `@flamework-experimental` 2.0.0-beta.1 and is built on rbxts-rs v0.1.7 (tsrs 7.1.0-beta.tsrs9). Every
+**0.1.6** pairs with `@flamework-experimental` 2.0.0-beta.1 and is built on rbxts-rs v0.1.8 (tsrs 7.1.0, TypeScript 7.1.2). Every
 `@flamework-experimental` package must be that exact version: `rbxtsc-fw` refuses packages built by another Flamework
 version.
 
@@ -94,7 +94,7 @@ Outside a project's `compiler/`, `rbxtsc-fw` is installed with Cargo from a rele
 (`<tools>` is any folder of yours):
 
 ```sh
-cargo +1.100.0 install --locked --git https://github.com/rbxts-rs/flamework-rs --tag v0.1.5 rbxtsc_fw --root <tools>/fw-0.1.5
+cargo +1.100.0 install --locked --git https://github.com/rbxts-rs/flamework-rs --tag v0.1.6 rbxtsc_fw --root <tools>/fw-0.1.6
 ```
 
 `--rev <commit>` instead of `--tag` builds an unreleased commit. `--locked` makes Cargo use the repository's
@@ -103,12 +103,12 @@ builds with the toolchain of the folder it runs in, not the tag's `rust-toolchai
 toolchain, name the tag's (`cargo +1.100.0 install ...`). `cargo install` builds with the release profile (fat LTO, one
 codegen unit), so it builds slowly.
 
-That gives `<tools>/fw-0.1.5/bin/rbxtsc-fw` (`.exe` on Windows); its `--build-info` ends with
-`flamework-rs-version: 0.1.5`. The plain compiler from rbxts-rs (no Flamework) goes in a folder of its own the same way,
-for example `<tools>/rbxtsc-0.1.7/`.
+That gives `<tools>/fw-0.1.6/bin/rbxtsc-fw` (`.exe` on Windows); its `--build-info` ends with
+`flamework-rs-version: 0.1.6`. The plain compiler from rbxts-rs (no Flamework) goes in a folder of its own the same way,
+for example `<tools>/rbxtsc-0.1.8/`.
 
 - **A project** points its `package.json` build script at the folder of the release that pairs with its
-  `@flamework-experimental/*` version (`"build": "<tools>/fw-0.1.5/bin/rbxtsc-fw build"`).
+  `@flamework-experimental/*` version (`"build": "<tools>/fw-0.1.6/bin/rbxtsc-fw build"`).
 - **Upgrading** is changing that path and the npm packages together, to the folder of the new release.
 - **Cleaning up** an old version is deleting its folder, or `cargo uninstall rbxtsc_fw --root <dir>`.
 - **Where the build goes:** `cargo install` builds in a temporary target directory, removed afterwards, unless
@@ -210,17 +210,21 @@ Text and order:
   call, so a module's `.registerProvidersGlob` calls come in source order, and a class's metadata after its members),
   not the TS transformer's walk. Files still come in program order, so the output is the same for any checker count;
   `full` ids are paths and do not move, and a clean build's new salt changes `short` ids anyway.
-- **Property order is TypeScript 7.1's** (`Cx::properties_of_type`): a class's or interface's own members first, then
-  the inherited ones, each group in declaration order, and keys without a declaration (a `Record` over literal keys:
-  `Record<"b" | "a", V>` is `a, b`) after them by name; `Pick<T, K>`, `Omit` and `Partial<T>` follow `T`'s declarations.
+- **Property order is TypeScript 7.1's** (`Cx::properties_of_type`): a class's or interface's own members first, as
+  declared, then each base's, in the order of the `extends` clause, as that base lists them; keys without a declaration
+  (a `Record` over literal keys: `Record<"b" | "a", V>` is `a, b`) go by name. In a guard, `Pick<T, K>`, `Omit` and
+  `Partial<T>` follow the position of `T`'s declarations; in a serializer, `Partial<T>` and `Readonly<T>` keep `T`'s order,
+  and `Pick` and `Omit` go by key.
   The TS transformer has TypeScript 5's order (its checker's, which for mapped keys follows the order it first made
   their literal types and shifts with unrelated edits). So the key order of guards (`t.interface`, a component's
   `attributes` guard) and the order of a macro type's `getFields` differ, checking and listing the same keys; and for
   some type shapes (interfaces extending others, redeclared members, spreads, object rests, late-bound keys) so do a
   serializer's field order and its layout hash, so a buffer written by one compiler's build is not read by the other's.
-  Two TypeScript 7.1 quirks: a `Record` over a numeric enum lists its keys in code-unit order (`1, 10, 2`); and a class
-  extending a generic base declared in another file can list inherited members among its own, where an unrelated edit
-  can move them.
+  A TypeScript 7.1 quirk: a `Record` over a numeric enum lists its keys in code-unit order (`1, 10, 2`). Up to 0.1.5
+  (TypeScript 7.1.0-beta), inherited members were sorted by their position in their files instead, so a type that
+  extends one with a base of its own, or several, can have another layout than there. A component's `links` and
+  `instanceShape` children, and the attributes of a component whose attributes type is a union, can be listed in
+  another order too, with the same entries.
 - **Guard text of a union** (`t.union(...)`, a literal union): the members are listed in the order TypeScript 7 gives
   a union's constituents.
 - **The order of a class's hoisted serializer helpers** (the codecs, `createSerializer` locals and helpers that the
